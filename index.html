@@ -156,7 +156,8 @@
                 </div>
             </div>
             <div class="rewards-cta">
-                <button class="btn btn-primary" onclick="openRewardsModal()">Check Your Rewards</button>
+                <button class="btn btn-primary" onclick="openRewardsModal('join')">Join Rewards</button>
+                <button class="rewards-check-button" onclick="openRewardsModal('check')">Check your progress</button>
             </div>
         </div>
     </section>
@@ -165,7 +166,7 @@
     <div id="rewardsModal" class="modal">
         <div class="modal-content">
             <span class="modal-close" onclick="closeRewardsModal()">&times;</span>
-            <h2>🎁 Your Rewards Account</h2>
+            <h2 id="rewardsModalTitle">🎁 Join Rewards</h2>
             
             <!-- Step 1: Phone & Method Selection -->
             <div id="rewardsForm" class="rewards-form">
@@ -194,9 +195,9 @@
                                 <input type="tel" id="rewardsPhone" placeholder="5551234567" required>
                             </div>
                         </div>
-                        <div class="form-group">
-                            <label for="rewardsName">Full Name (for new customers):</label>
-                            <input type="text" id="rewardsName" placeholder="Your Name">
+                        <div class="form-group" id="rewardsNameGroup">
+                            <label for="rewardsName">Full Name:</label>
+                            <input type="text" id="rewardsName" placeholder="Your Name" maxlength="100">
                         </div>
                 
                 <div class="form-group">
@@ -215,9 +216,6 @@
                 </div>
                 <div class="form-group">
                     <input type="text" id="verificationCode" placeholder="000000" maxlength="6" class="verification-input">
-                </div>
-                <div class="verification-timer">
-                    <span>Code expires in: <strong id="timerDisplay">5:00</strong></span>
                 </div>
                 <button class="btn btn-primary" onclick="verifyCode()">Verify & Continue</button>
                 <button class="btn btn-secondary" onclick="goBackToPhoneForm()">Change Phone Number</button>
@@ -247,9 +245,10 @@
                     <p>Your next appointment can be completely FREE!</p>
                 </div>
 
-                <div id="rewardsMessage" class="rewards-message"></div>
-                <button onclick="goBackToHome()" class="btn btn-secondary">← Back to Dashboard</button>
+                <button onclick="goBackToHome()" class="btn btn-secondary">Close</button>
             </div>
+            <div id="rewardsMessage" class="rewards-message" role="status" aria-live="polite"></div>
+        </div>
     </div>
 
     <!-- Contact Section -->

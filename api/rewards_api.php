@@ -1,10 +1,18 @@
 <?php
 // Rewards API
 header('Content-Type: application/json');
+header('Cache-Control: no-store');
+session_start();
 include '../config.php';
 
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
 $response = ['success' => false, 'message' => '', 'data' => null];
+$isAdmin = isset($_SESSION['admin_logged_in']);
+if (in_array($action, ['register', 'get_all_customers', 'add_cut'], true) && !$isAdmin) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Admin access required.']);
+    exit;
+}
 
 // Register or get customer
 if ($action === 'register') {
@@ -51,7 +59,17 @@ if ($action === 'register') {
 
 // Get customer rewards
 elseif ($action === 'get_rewards') {
-    $phone = trim($_POST['phone'] ?? $_GET['phone'] ?? '');
+    if ($isAdmin && (isset($_POST['phone']) || isset($_GET['phone']))) {
+        $phone = trim($_POST['phone'] ?? $_GET['phone'] ?? '');
+    } else {
+        $verified = $_SESSION['rewards_verified'] ?? null;
+        if (!$verified || $verified['expires'] < time()) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Verify your phone number to check rewards.']);
+            exit;
+        }
+        $phone = $verified['phone'];
+    }
     
     if (!$phone) {
         $response['message'] = 'Phone number is required';
@@ -66,8 +84,8 @@ elseif ($action === 'get_rewards') {
     
     if ($result->num_rows > 0) {
         $customer = $result->fetch_assoc();
-        $cuts_until_free = 7 - ($customer['total_cuts'] % 7);
-        if ($cuts_until_free == 7) $cuts_until_free = 0;
+        $progress = $customer['total_cuts'] % 7;
+        $cuts_until_free = 6 - $progress;
         
         $response['success'] = true;
         $response['data'] = [
@@ -76,9 +94,9 @@ elseif ($action === 'get_rewards') {
             'customer_name' => $customer['customer_name'],
             'total_cuts' => $customer['total_cuts'],
             'free_cuts_earned' => $customer['free_cuts_earned'],
-            'progress' => $customer['total_cuts'] % 7,
+            'progress' => $progress,
             'cuts_until_free' => $cuts_until_free,
-            'is_free_cut_ready' => ($customer['total_cuts'] % 7 == 0 && $customer['total_cuts'] > 0)
+            'is_free_cut_ready' => ($progress == 6)
         ];
     } else {
         $response['message'] = 'Customer not found';

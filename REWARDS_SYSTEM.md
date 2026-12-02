@@ -16,11 +16,11 @@ Un sistema completo de recompensas para clientes del barbershop "Charlies Cuts B
 ✅ **Sección "Loyalty Rewards Program"**
 - Ubicada entre "Book Appointment" y "Contact Us"
 - Explica cómo funciona el sistema (3 pasos)
-- Botón "Check Your Rewards"
+- Botones "Join Rewards" y "Check your progress"
 
 ✅ **Modal de Recompensas**
-- Registro con número de teléfono, nombre (opcional) y email (opcional)
-- Consulta de cuenta existente por teléfono
+- Registro con nombre, número de teléfono y verificación por SMS
+- Consulta de una cuenta existente mediante verificación por SMS, sin crear una cuenta
 - Visualización de progreso con:
   - Nombre del cliente
   - Total de cortes realizados
@@ -79,7 +79,7 @@ CREATE TABLE rewards (
 
 ## API Endpoints
 
-### Registro / Obtener Cliente
+### Registro / Obtener Cliente (solo administrador)
 **POST** `/api/rewards_api.php`
 ```json
 {
@@ -119,7 +119,16 @@ CREATE TABLE rewards (
 ```
 
 ### Obtener Progreso
-**GET** `/api/rewards_api.php?action=get_rewards&phone=555-123-4567`
+**POST** `/api/rewards_api.php` con `action=get_rewards` en la sesión verificada.
+La sesión determina el teléfono; el administrador también puede consultar por
+`phone`. La lista de clientes y el registro de cortes requieren sesión de administrador.
+
+Los clientes envían `action=send_code`, `mode=join` o `mode=check`, `country_code`
+y `phone_number` por POST a `api/verification_api.php`. Para `join` también se
+envía `customer_name`. Después envían `action=verify_code` y `verification_code`
+en la misma sesión. Una cuenta nueva se crea solo después de verificar el código;
+`check` nunca crea una cuenta. Se requieren las tablas de recompensas, las columnas
+de verificación y una configuración funcional de Twilio.
 
 **Respuesta:**
 ```json
@@ -132,8 +141,8 @@ CREATE TABLE rewards (
         "total_cuts": 6,
         "free_cuts_earned": 0,
         "progress": 6,
-        "cuts_until_free": 1,
-        "is_free_cut_ready": false
+        "cuts_until_free": 0,
+        "is_free_cut_ready": true
     }
 }
 ```

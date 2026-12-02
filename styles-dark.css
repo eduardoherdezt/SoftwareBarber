@@ -781,8 +781,25 @@ section h2::after {
 
 .rewards-cta {
     display: flex;
+    flex-direction: column;
     justify-content: center;
     align-items: center;
+    gap: 0.75rem;
+}
+
+.rewards-check-button {
+    border: 0;
+    background: transparent;
+    color: var(--accent-blue);
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.rewards-check-button:hover {
+    color: var(--white);
 }
 
 /* ===== REWARDS MODAL ===== */

@@ -3,12 +3,19 @@
 // Automatically handles code generation, sending, and validation
 
 header('Content-Type: application/json');
+header('Cache-Control: no-store');
+session_start();
 
 include '../config.php';
 include '../config/twilio_config.php';
 
 // Get action from request
 $action = $_GET['action'] ?? $_POST['action'] ?? null;
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode(['success' => false, 'error' => 'POST required.']);
+    exit;
+}
 
 // Helper function to make Twilio Verify API calls
 function makeVerifyRequest($method, $endpoint, $data = []) {
@@ -37,7 +44,6 @@ function makeVerifyRequest($method, $endpoint, $data = []) {
     // Create authentication header
     $auth = base64_encode(TWILIO_ACCOUNT_SID . ':' . TWILIO_AUTH_TOKEN);
     
-    // Prepare context for API call with SSL verification disabled for testing
     $options = [
         'http' => [
             'method' => $method,
@@ -47,10 +53,6 @@ function makeVerifyRequest($method, $endpoint, $data = []) {
                 'User-Agent: Barber-PHP-Client/1.0',
             ],
             'timeout' => 10,
-        ],
-        'ssl' => [
-            'verify_peer' => false,
-            'verify_peer_name' => false,
         ]
     ];
     
@@ -95,8 +97,6 @@ function makeVerifyRequest($method, $endpoint, $data = []) {
             ];
         }
         
-        error_log("Twilio Verify Response ($http_code): " . substr($response, 0, 200));
-        
         return [
             'success' => true,
             'response' => json_decode($response, true),
@@ -117,60 +117,32 @@ function makeVerifyRequest($method, $endpoint, $data = []) {
 // ACTION 1: Send Verification Code
 // POST: phone_number, country_code, verification_method (sms/whatsapp)
 if ($action === 'send_code') {
-    $phone_number = $_POST['phone_number'] ?? null;
-    $country_code = $_POST['country_code'] ?? '+52';
-    $verification_method = $_POST['verification_method'] ?? TWILIO_VERIFY_CHANNEL;
-    $customer_name = $_POST['customer_name'] ?? null;
-    
-    // Validate inputs
-    if (!$phone_number) {
+    unset($_SESSION['rewards_pending'], $_SESSION['rewards_verified']);
+    $phone_number = $_POST['phone_number'] ?? '';
+    $country_code = $_POST['country_code'] ?? '';
+    $mode = $_POST['mode'] ?? '';
+    $customer_name = $_POST['customer_name'] ?? '';
+
+    if (!is_string($phone_number) || !is_string($country_code) || !is_string($mode) ||
+        !is_string($customer_name) || !in_array($mode, ['join', 'check'], true)) {
         http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'error' => 'Phone number is required'
-        ]);
+        echo json_encode(['success' => false, 'error' => 'Invalid request.']);
         exit;
     }
-    
-    // Format phone number with country code
-    $full_phone = $country_code . $phone_number;
-    if (!str_starts_with($full_phone, '+')) {
-        $full_phone = '+' . $full_phone;
+
+    $customer_name = trim($customer_name);
+    $full_phone = $country_code . preg_replace('/[\s()-]/', '', $phone_number);
+    if (!preg_match('/^\+[1-9]\d{7,14}$/D', $full_phone) ||
+        ($mode === 'join' && ($customer_name === '' || strlen($customer_name) > 100))) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'Enter a valid phone number and name.']);
+        exit;
     }
-    
-    // Validate channel
-    if (!in_array($verification_method, ['sms', 'whatsapp', 'email'])) {
-        $verification_method = 'sms';
-    }
-    
-    // Check if customer already exists
-    $check_stmt = $conn->prepare("SELECT id, customer_name FROM customers WHERE phone_number = ?");
-    $check_stmt->bind_param("s", $full_phone);
-    $check_stmt->execute();
-    $check_result = $check_stmt->get_result();
-    
-    if ($check_result->num_rows == 0) {
-        // New customer - create record
-        $insert_stmt = $conn->prepare("INSERT INTO customers (phone_number, customer_name) VALUES (?, ?)");
-        $insert_stmt->bind_param("ss", $full_phone, $customer_name);
-        $insert_stmt->execute();
-        $insert_stmt->close();
-    } else {
-        // Existing customer - update name if provided
-        $existing = $check_result->fetch_assoc();
-        if ($customer_name && empty($existing['customer_name'])) {
-            $update_stmt = $conn->prepare("UPDATE customers SET customer_name = ? WHERE phone_number = ?");
-            $update_stmt->bind_param("ss", $customer_name, $full_phone);
-            $update_stmt->execute();
-            $update_stmt->close();
-        }
-    }
-    $check_stmt->close();
-    
+
     // Call Twilio Verify API to send code
     $verify_data = [
         'To' => $full_phone,
-        'Channel' => $verification_method
+        'Channel' => 'sms'
     ];
     
     $result = makeVerifyRequest(
@@ -182,24 +154,23 @@ if ($action === 'send_code') {
     if ($result['success']) {
         $response_data = $result['response'];
         
-        // Check if Twilio returned an error
-        if (isset($response_data['error_code']) && $response_data['error_code'] !== null) {
-            http_response_code(400);
-            echo json_encode([
-                'success' => false,
-                'error' => $response_data['message'] ?? 'Failed to send verification code',
-                'twilio_error' => $response_data['error_code'] ?? null
-            ]);
+        if ($result['http_code'] < 200 || $result['http_code'] >= 300 ||
+            !is_array($response_data) || ($response_data['status'] ?? '') !== 'pending') {
+            error_log('Twilio did not confirm a pending verification.');
+            http_response_code(502);
+            echo json_encode(['success' => false, 'error' => 'Unable to send a verification code. Please try again.']);
             exit;
         }
         
-        // Success - Twilio will send the code
+        $_SESSION['rewards_pending'] = [
+            'phone' => $full_phone,
+            'mode' => $mode,
+            'name' => $customer_name,
+            'expires' => time() + 600
+        ];
         echo json_encode([
             'success' => true,
-            'message' => 'Verification code sent via ' . $verification_method,
-            'phone' => $full_phone,
-            'method' => $verification_method,
-            'sid' => $response_data['sid'] ?? null
+            'message' => 'Verification code sent via SMS.'
         ]);
         
     } else {
@@ -213,27 +184,16 @@ if ($action === 'send_code') {
 }
 
 // ACTION 2: Verify Code
-// POST: phone_number, country_code, verification_code
+// POST: verification_code; phone and mode come from the pending session.
 elseif ($action === 'verify_code') {
-    $phone_number = $_POST['phone_number'] ?? null;
-    $country_code = $_POST['country_code'] ?? '+52';
-    $code = $_POST['verification_code'] ?? null;
-    
-    // Validate inputs
-    if (!$phone_number || !$code) {
+    $pending = $_SESSION['rewards_pending'] ?? null;
+    $code = $_POST['verification_code'] ?? '';
+    if (!$pending || $pending['expires'] < time() || !is_string($code) || !preg_match('/^\d{6}$/D', $code)) {
         http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'error' => 'Phone number and verification code are required'
-        ]);
+        echo json_encode(['success' => false, 'error' => 'Enter a valid code or request a new one.']);
         exit;
     }
-    
-    // Format phone number with country code
-    $full_phone = $country_code . $phone_number;
-    if (!str_starts_with($full_phone, '+')) {
-        $full_phone = '+' . $full_phone;
-    }
+    $full_phone = $pending['phone'];
     
     // Call Twilio Verify API to check code
     $verify_data = [
@@ -252,35 +212,46 @@ elseif ($action === 'verify_code') {
         
         // Check if code is valid
         if (isset($response_data['status']) && $response_data['status'] === 'approved') {
-            // Code is valid! Now update database to mark customer as verified
-            
-            // Find customer by phone number
-            $stmt = $conn->prepare("SELECT id FROM customers WHERE phone_number = ?");
-            $stmt->bind_param("s", $full_phone);
-            $stmt->execute();
-            $result_query = $stmt->get_result();
-            
-            if ($result_query->num_rows > 0) {
-                $customer = $result_query->fetch_assoc();
-                $customer_id = $customer['id'];
-                
-                // Update customer as verified
-                $update_stmt = $conn->prepare(
-                    "UPDATE customers SET is_verified = TRUE, verification_method = ?, verification_sent_at = NOW() WHERE id = ?"
-                );
-                $method = 'sms'; // Default to SMS, could extract from request if needed
-                $update_stmt->bind_param("si", $method, $customer_id);
-                $update_stmt->execute();
-                $update_stmt->close();
+            unset($_SESSION['rewards_pending']);
+            try {
+                $stmt = $conn->prepare("SELECT id FROM customers WHERE phone_number = ?");
+                $stmt->bind_param("s", $full_phone);
+                $stmt->execute();
+                $customer = $stmt->get_result()->fetch_assoc();
+                $stmt->close();
+
+                if (!$customer && $pending['mode'] === 'check') {
+                    http_response_code(404);
+                    echo json_encode(['success' => false, 'error' => 'No rewards account found. Please join rewards first.']);
+                    exit;
+                }
+                if (!$customer) {
+                    $stmt = $conn->prepare("INSERT INTO customers (phone_number, customer_name) VALUES (?, ?) ON DUPLICATE KEY UPDATE id = id");
+                    $stmt->bind_param("ss", $full_phone, $pending['name']);
+                    $stmt->execute();
+                    $stmt->close();
+                }
+                $stmt = $conn->prepare("UPDATE customers SET is_verified = TRUE, verification_method = 'sms', verification_sent_at = NOW() WHERE phone_number = ?");
+                $stmt->bind_param("s", $full_phone);
+                $stmt->execute();
+                $stmt->close();
+            } catch (mysqli_sql_exception $exception) {
+                error_log('Unable to verify rewards customer: ' . $exception->getMessage());
+                http_response_code(500);
+                echo json_encode(['success' => false, 'error' => 'Unable to access rewards. Please try again later.']);
+                exit;
             }
-            $stmt->close();
-            
-            // Return success
+            if (!session_regenerate_id(true)) {
+                error_log('Unable to renew rewards session after verification.');
+                http_response_code(500);
+                echo json_encode(['success' => false, 'error' => 'Unable to start a rewards session. Please try again.']);
+                exit;
+            }
+            $_SESSION['rewards_verified'] = ['phone' => $full_phone, 'expires' => time() + 900];
+
             echo json_encode([
                 'success' => true,
-                'message' => 'Phone number verified successfully!',
-                'phone' => $full_phone,
-                'status' => 'verified'
+                'message' => 'Phone number verified successfully!'
             ]);
             
         } else {

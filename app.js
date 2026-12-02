@@ -523,22 +523,38 @@ document.querySelectorAll('a[href^="#"]').forEach(anchor => {
 
 // ===== REWARDS SYSTEM =====
 
-function openRewardsModal() {
+let rewardsMode = 'join';
+let rewardsFlowId = 0;
+let rewardsVerified = false;
+
+function openRewardsModal(mode) {
+    rewardsFlowId++;
+    rewardsMode = mode;
+    rewardsVerified = false;
+    document.getElementById('rewardsModalTitle').textContent =
+        mode === 'join' ? '🎁 Join Rewards' : '🎁 Check Your Progress';
+    document.getElementById('rewardsNameGroup').hidden = mode !== 'join';
     const modal = document.getElementById('rewardsModal');
     modal.style.display = 'block';
     document.body.style.overflow = 'hidden';
 }
 
 function closeRewardsModal() {
+    rewardsFlowId++;
+    rewardsVerified = false;
     const modal = document.getElementById('rewardsModal');
     modal.style.display = 'none';
     document.body.style.overflow = 'auto';
     // Reset form
     document.getElementById('rewardsForm').style.display = 'block';
+    document.getElementById('verificationForm').style.display = 'none';
     document.getElementById('rewardsDisplay').style.display = 'none';
     document.getElementById('rewardsPhone').value = '';
     document.getElementById('rewardsName').value = '';
-    document.getElementById('rewardsName').value = '';
+    document.getElementById('verificationCode').value = '';
+    document.querySelector('.rewards-form button').disabled = false;
+    document.querySelector('.rewards-form button').textContent = 'Send Verification Code';
+    document.querySelector('.verification-form button').disabled = false;
     document.getElementById('rewardsMessage').textContent = '';
     document.getElementById('rewardsMessage').className = '';
 }
@@ -551,215 +567,111 @@ window.onclick = function(event) {
     }
 }
 
-function registerOrGetRewards() {
-    // This function no longer used - replaced by SMS verification flow
-}
-
-// Step 1: Send verification code via SMS (using Twilio Verify API)
-function sendVerificationCode() {
+async function sendVerificationCode() {
     const countryCode = document.getElementById('countryCode').value;
     const phoneNumber = document.getElementById('rewardsPhone').value.trim();
     const name = document.getElementById('rewardsName').value.trim();
     const messageDiv = document.getElementById('rewardsMessage');
     const button = document.querySelector('.rewards-form button');
     
-    if (!phoneNumber) {
-        messageDiv.textContent = '❌ Please enter your phone number';
+    if (!phoneNumber || (rewardsMode === 'join' && !name)) {
+        messageDiv.textContent = rewardsMode === 'join'
+            ? 'Please enter your name and phone number.'
+            : 'Please enter your phone number.';
         messageDiv.className = 'rewards-message error';
         return;
     }
-    
-    // Disable button during sending
-    if (button) {
-        button.disabled = true;
-        button.textContent = 'Sending...';
-    }
+    const flowId = rewardsFlowId;
+    button.disabled = true;
+    button.textContent = 'Sending...';
+    messageDiv.textContent = '';
+    messageDiv.className = '';
     
     const formData = new FormData();
     formData.append('action', 'send_code');
     formData.append('phone_number', phoneNumber);
     formData.append('country_code', countryCode);
     formData.append('verification_method', 'sms');
-    if (name) {
+    formData.append('mode', rewardsMode);
+    if (rewardsMode === 'join') {
         formData.append('customer_name', name);
     }
-    
-    fetch(API_URL + 'verification_api.php', {
-        method: 'POST',
-        body: formData
-    })
-    .then(response => {
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
+
+    try {
+        const response = await fetch(API_URL + 'verification_api.php', { method: 'POST', body: formData });
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+            throw new Error(data.error || 'Failed to send verification code.');
         }
-        return response.text();
-    })
-    .then(text => {
-        try {
-            const data = JSON.parse(text);
-            if (data.success) {
-                // Store phone for verification (Twilio Verify handles the code internally)
-                window.verificationPhone = data.phone;
-                window.verificationMethod = 'sms';
-                
-                // Show verification form
-                document.getElementById('rewardsForm').style.display = 'none';
-                document.getElementById('verificationForm').style.display = 'block';
-                
-                messageDiv.textContent = '✅ Verification code sent! Check your SMS.';
-                messageDiv.className = 'rewards-message success';
-            } else {
-                messageDiv.textContent = '❌ ' + (data.error || 'Failed to send code');
-                messageDiv.className = 'rewards-message error';
-                if (button) {
-                    button.disabled = false;
-                    button.textContent = 'Send Verification Code';
-                }
-            }
-        } catch (e) {
-            console.error('JSON Parse error:', e);
-            console.error('Response text:', text);
-            messageDiv.textContent = '❌ Server error. Please try again.';
-            messageDiv.className = 'rewards-message error';
-            if (button) {
-                button.disabled = false;
-                button.textContent = 'Send Verification Code';
-            }
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        messageDiv.textContent = '❌ Connection error. Please try again.';
+        if (flowId !== rewardsFlowId) return;
+        document.getElementById('rewardsForm').style.display = 'none';
+        document.getElementById('verificationForm').style.display = 'block';
+        messageDiv.textContent = 'Verification code sent. Check your SMS.';
+        messageDiv.className = 'rewards-message success';
+    } catch (error) {
+        if (flowId !== rewardsFlowId) return;
+        console.error('Error sending verification code:', error);
+        messageDiv.textContent = error.message || 'Connection error. Please try again.';
         messageDiv.className = 'rewards-message error';
-        if (button) {
+    } finally {
+        if (flowId === rewardsFlowId) {
             button.disabled = false;
             button.textContent = 'Send Verification Code';
         }
-    });
+    }
 }
 
-// Timer for verification code expiry
-let verificationTimerInterval;
-function startVerificationTimer() {
-    let timeLeft = 300; // 5 minutes in seconds
-    
-    verificationTimerInterval = setInterval(() => {
-        timeLeft--;
-        
-        const minutes = Math.floor(timeLeft / 60);
-        const seconds = timeLeft % 60;
-        document.getElementById('timerDisplay').textContent = 
-            minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
-        
-        // Change color when less than 1 minute
-        const timerDiv = document.querySelector('.verification-timer');
-        if (timeLeft < 60) {
-            timerDiv.className = 'verification-timer warning';
-        }
-        
-        if (timeLeft <= 0) {
-            clearInterval(verificationTimerInterval);
-            timerDiv.className = 'verification-timer expired';
-            document.getElementById('timerDisplay').textContent = 'EXPIRED';
-            document.querySelector('.verification-form button:first-of-type').disabled = true;
-        }
-    }, 1000);
-}
-
-// Step 2: Verify the code
-function verifyCode() {
+async function verifyCode() {
     const code = document.getElementById('verificationCode').value.trim();
     const messageDiv = document.getElementById('rewardsMessage');
     
-    if (!code || code.length !== 6) {
+    if (!/^\d{6}$/.test(code)) {
         messageDiv.textContent = '❌ Please enter a valid 6-digit code';
         messageDiv.className = 'rewards-message error';
         return;
     }
     
-    // Extract phone and country code from stored verification phone
-    // window.verificationPhone is already in format: +525551234567
-    const countryCode = document.getElementById('countryCode').value;
-    const phoneNumber = document.getElementById('rewardsPhone').value.trim();
-    
+    const flowId = rewardsFlowId;
+    const button = document.querySelector('.verification-form button');
+    button.disabled = true;
     const formData = new FormData();
     formData.append('action', 'verify_code');
-    formData.append('phone_number', phoneNumber);
-    formData.append('country_code', countryCode);
     formData.append('verification_code', code);
-    
-    fetch(API_URL + 'verification_api.php', {
-        method: 'POST',
-        body: formData
-    })
-    .then(response => {
-        if (!response.ok) {
-            return response.text().then(text => {
-                throw new Error(`HTTP ${response.status}: ${text}`);
-            });
-        }
-        return response.text();
-    })
-    .then(text => {
-        try {
-            const data = JSON.parse(text);
-            if (data.success) {
-                clearInterval(verificationTimerInterval);
-                
-                // Hide verification input, verify button, and change phone button
-                const verificationForm = document.getElementById('verificationForm');
-                const changePhoneBtn = document.querySelector('button[onclick="goBackToPhoneForm()"]');
-                const verifyBtn = document.querySelector('button[onclick="verifyCode()"]');
-                
-                if (verificationForm) verificationForm.style.display = 'none';
-                if (changePhoneBtn) changePhoneBtn.style.display = 'none';
-                if (verifyBtn) verifyBtn.style.display = 'none';
-                
-                // Now get the rewards info
-                getRewardsAfterVerification();
-                
-                messageDiv.textContent = '✅ ' + data.message;
-                messageDiv.className = 'rewards-message success';
-            } else {
-                messageDiv.textContent = '❌ ' + (data.error || 'Verification failed');
-                messageDiv.className = 'rewards-message error';
+    try {
+        if (!rewardsVerified) {
+            const response = await fetch(API_URL + 'verification_api.php', { method: 'POST', body: formData });
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                throw new Error(data.error || 'Verification failed.');
             }
-        } catch (e) {
-            console.error('JSON Parse error:', e);
-            console.error('Response text:', text);
-            messageDiv.textContent = '❌ Server error. Please try again.';
-            messageDiv.className = 'rewards-message error';
+            if (flowId !== rewardsFlowId) return;
+            rewardsVerified = true;
         }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        messageDiv.textContent = '❌ Connection error. Please try again.';
+        const rewardsData = new FormData();
+        rewardsData.append('action', 'get_rewards');
+        const rewardsResponse = await fetch(API_URL + 'rewards_api.php', { method: 'POST', body: rewardsData });
+        const rewards = await rewardsResponse.json();
+        if (!rewardsResponse.ok || !rewards.success) {
+            throw new Error(rewards.message || 'Unable to load rewards.');
+        }
+        if (flowId !== rewardsFlowId) return;
+        displayRewardsInfo(rewards.data);
+        messageDiv.textContent = '';
+        messageDiv.className = '';
+    } catch (error) {
+        if (flowId !== rewardsFlowId) return;
+        console.error('Error checking rewards:', error);
+        messageDiv.textContent = error.message || 'Connection error. Please try again.';
         messageDiv.className = 'rewards-message error';
-    });
-}
-
-// Get rewards info after successful verification
-function getRewardsAfterVerification() {
-    const formData = new FormData();
-    formData.append('action', 'get_rewards');
-    formData.append('phone_number', window.verificationPhone);
-    
-    fetch(API_URL + 'rewards_api.php', {
-        method: 'POST',
-        body: formData
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            displayRewardsInfo(data.data);
-        }
-    })
-    .catch(error => console.error('Error:', error));
+    } finally {
+        if (flowId === rewardsFlowId) button.disabled = false;
+    }
 }
 
 // Go back to phone form
 function goBackToPhoneForm() {
-    clearInterval(verificationTimerInterval);
+    rewardsFlowId++;
+    rewardsVerified = false;
     document.getElementById('verificationForm').style.display = 'none';
     document.getElementById('rewardsForm').style.display = 'block';
     document.getElementById('rewardsMessage').textContent = '';
@@ -827,28 +739,9 @@ function displayRewardsInfo(customer) {
 
 // Go back to home / close rewards
 function goBackToHome() {
-    // Hide rewards section and scroll to home
+    closeRewardsModal();
     const rewardsSection = document.getElementById('rewards');
     if (rewardsSection) {
         rewardsSection.scrollIntoView({ behavior: 'smooth' });
     }
-    
-    // Reset the rewards form
-    document.getElementById('rewardsForm').style.display = 'block';
-    document.getElementById('verificationForm').style.display = 'none';
-    document.getElementById('rewardsDisplay').style.display = 'none';
-    document.getElementById('rewardsMessage').textContent = '';
-    document.getElementById('rewardsMessage').className = '';
-    document.getElementById('rewardsPhone').value = '';
-    document.getElementById('verificationCode').value = '';
-    
-    // Reset the "Send Verification Code" button
-    const button = document.querySelector('.rewards-form button');
-    if (button) {
-        button.disabled = false;
-        button.textContent = 'Send Verification Code';
-    }
-    
-    // Clear timer
-    clearInterval(verificationTimerInterval);
 }
