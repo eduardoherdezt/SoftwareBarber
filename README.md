@@ -143,6 +143,9 @@ Edit `styles.css` root variables:
 
 The schedule uses same-day hours in the server's local time zone. Appointments are offered every 30 minutes from opening, and existing appointments are not changed when hours are updated. The public contact hours and booking availability use the saved schedule.
 
+### View Bookings by Day
+Go to Admin Dashboard → View Bookings and select a day on the calendar to see its appointments. Use **Show all bookings** to return to the full list. The calendar loads FullCalendar from jsDelivr; if it is unavailable, the full booking list remains accessible.
+
 ### Add Gallery Items
 1. Go to Admin Dashboard → Manage Gallery
 2. Click "Add Gallery Item"

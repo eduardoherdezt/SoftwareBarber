@@ -10,6 +10,12 @@ if (!isset($_SESSION['admin_logged_in'])) {
 
 $message = '';
 $error = '';
+$selectedDate = $_POST['selected_date'] ?? '';
+if (!is_string($selectedDate) ||
+    !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $selectedDate, $dateParts) ||
+    !checkdate((int) $dateParts[2], (int) $dateParts[3], (int) $dateParts[1])) {
+    $selectedDate = '';
+}
 
 // Handle delete
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'delete') {
@@ -152,6 +158,53 @@ $bookings = $conn->query("
             color: #000000;
         }
 
+        .calendar-card {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            margin-bottom: 2rem;
+            padding: 1.5rem;
+        }
+
+        .calendar-help {
+            color: #64748b;
+            margin-bottom: 1rem;
+        }
+
+        #bookingCalendar .fc-daygrid-day {
+            cursor: pointer;
+        }
+
+        #bookingCalendar .fc-event {
+            cursor: pointer;
+        }
+
+        #bookingCalendar .fc-event:focus-visible {
+            outline: 2px solid #1e3a8a;
+            outline-offset: 2px;
+        }
+
+        #bookingCalendar .selected-day {
+            background-color: #dbeafe;
+        }
+
+        .bookings-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .bookings-heading h2 {
+            margin-bottom: 0;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
         .table-container {
             background: white;
             border-radius: 8px;
@@ -221,6 +274,23 @@ $bookings = $conn->query("
         }
 
         @media (max-width: 768px) {
+            .calendar-card {
+                padding: 1rem;
+            }
+
+            #bookingCalendar .fc-toolbar {
+                flex-wrap: wrap;
+                gap: 0.75rem;
+            }
+
+            #bookingCalendar .fc-toolbar-title {
+                font-size: 1.2rem;
+            }
+
+            #bookingCalendar .fc-event-title {
+                font-size: 0.75rem;
+            }
+
             table {
                 font-size: 0.85rem;
             }
@@ -256,7 +326,18 @@ $bookings = $conn->query("
             <div class="message error"><?php echo $error; ?></div>
         <?php endif; ?>
 
-        <h2>All Bookings</h2>
+        <section class="calendar-card" aria-labelledby="calendarHeading">
+            <h2 id="calendarHeading">Booking Calendar</h2>
+            <p class="calendar-help">Select a day or its booking indicator to see that day's appointments.</p>
+            <p id="calendarError" class="message error" role="alert">The calendar could not load. All bookings are still available below.</p>
+            <div id="bookingCalendar" data-selected-date="<?php echo htmlspecialchars($selectedDate, ENT_QUOTES, 'UTF-8'); ?>" hidden></div>
+        </section>
+
+        <div class="bookings-heading">
+            <h2 id="bookingsHeading">All Bookings</h2>
+            <button type="button" class="btn btn-primary" id="showAllBookings" hidden>Show all bookings</button>
+        </div>
+        <p id="noBookingsForDay" role="status" hidden>No bookings for this day.</p>
         <?php if ($bookings->num_rows > 0): ?>
             <div class="table-container">
                 <table>
@@ -273,7 +354,7 @@ $bookings = $conn->query("
                     </thead>
                     <tbody>
                         <?php while ($booking = $bookings->fetch_assoc()): ?>
-                            <tr>
+                            <tr data-booking-date="<?php echo htmlspecialchars($booking['booking_date'], ENT_QUOTES, 'UTF-8'); ?>">
                                 <td>#<?php echo $booking['id']; ?></td>
                                 <td><?php echo htmlspecialchars($booking['client_name']); ?></td>
                                 <td>
@@ -289,6 +370,7 @@ $bookings = $conn->query("
                                     <form method="POST" style="display: inline;">
                                         <input type="hidden" name="action" value="update_status">
                                         <input type="hidden" name="id" value="<?php echo $booking['id']; ?>">
+                                        <input type="hidden" name="selected_date" value="">
                                         <select name="status" onchange="this.form.submit()">
                                             <option value="pending" <?php echo $booking['status'] === 'pending' ? 'selected' : ''; ?>>Pending</option>
                                             <option value="confirmed" <?php echo $booking['status'] === 'confirmed' ? 'selected' : ''; ?>>Confirmed</option>
@@ -301,6 +383,7 @@ $bookings = $conn->query("
                                         <form method="POST" style="display: inline;" onsubmit="return confirm('Delete this booking?');">
                                             <input type="hidden" name="action" value="delete">
                                             <input type="hidden" name="id" value="<?php echo $booking['id']; ?>">
+                                            <input type="hidden" name="selected_date" value="">
                                             <button type="submit" class="btn btn-danger btn-small">Delete</button>
                                         </form>
                                     </div>
@@ -311,8 +394,98 @@ $bookings = $conn->query("
                 </table>
             </div>
         <?php else: ?>
-            <p>No bookings found.</p>
+            <p id="noBookingsAtAll">No bookings found.</p>
         <?php endif; ?>
     </div>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.22/index.global.min.js"></script>
+    <script>
+        const calendarElement = document.getElementById('bookingCalendar');
+        const bookingRows = Array.from(document.querySelectorAll('tr[data-booking-date]'));
+        const bookingsHeading = document.getElementById('bookingsHeading');
+        const showAllButton = document.getElementById('showAllBookings');
+        const noBookingsForDay = document.getElementById('noBookingsForDay');
+        const noBookingsAtAll = document.getElementById('noBookingsAtAll');
+        const tableContainer = document.querySelector('.table-container');
+        let selectedDate = calendarElement.dataset.selectedDate;
+
+        function showBookingsForDate(date) {
+            selectedDate = date;
+            let visibleCount = 0;
+            bookingRows.forEach(row => {
+                const visible = !date || row.dataset.bookingDate === date;
+                row.hidden = !visible;
+                if (visible) visibleCount++;
+            });
+            document.querySelectorAll('input[name="selected_date"]').forEach(input => {
+                input.value = date;
+            });
+            bookingsHeading.textContent = date
+                ? 'Bookings for ' + new Intl.DateTimeFormat('en-US', {
+                    dateStyle: 'full'
+                }).format(new Date(date + 'T12:00:00'))
+                : 'All Bookings';
+            showAllButton.hidden = !date;
+            noBookingsForDay.hidden = !date || visibleCount > 0;
+            if (noBookingsAtAll) noBookingsAtAll.hidden = Boolean(date);
+            if (tableContainer) tableContainer.hidden = visibleCount === 0;
+        }
+
+        if (typeof FullCalendar === 'undefined') {
+            selectedDate = '';
+        } else {
+            const counts = {};
+            bookingRows.forEach(row => {
+                const date = row.dataset.bookingDate;
+                counts[date] = (counts[date] || 0) + 1;
+            });
+            const calendar = new FullCalendar.Calendar(calendarElement, {
+                initialView: 'dayGridMonth',
+                initialDate: selectedDate || undefined,
+                height: 'auto',
+                headerToolbar: { left: 'prev,next today', center: 'title', right: '' },
+                events: Object.keys(counts).map(date => ({
+                    start: date,
+                    allDay: true,
+                    display: 'list-item',
+                    title: String(counts[date])
+                })),
+                dayCellClassNames: function(info) {
+                    const date = info.date;
+                    const key = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') +
+                        '-' + String(date.getDate()).padStart(2, '0');
+                    return key === selectedDate ? ['selected-day'] : [];
+                },
+                dateClick: function(info) {
+                    showBookingsForDate(info.dateStr);
+                    calendar.render();
+                },
+                eventClick: function(info) {
+                    showBookingsForDate(info.event.startStr);
+                    calendar.render();
+                },
+                eventDidMount: function(info) {
+                    info.el.tabIndex = 0;
+                    info.el.setAttribute('role', 'button');
+                    info.el.setAttribute('aria-label', info.event.title +
+                        (info.event.title === '1' ? ' booking on ' : ' bookings on ') + info.event.startStr);
+                    info.el.addEventListener('keydown', function(event) {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            showBookingsForDate(info.event.startStr);
+                            calendar.render();
+                        }
+                    });
+                }
+            });
+            calendarElement.hidden = false;
+            document.getElementById('calendarError').hidden = true;
+            calendar.render();
+            showBookingsForDate(selectedDate);
+            showAllButton.addEventListener('click', function() {
+                showBookingsForDate('');
+                calendar.render();
+            });
+        }
+    </script>
 </body>
 </html>
