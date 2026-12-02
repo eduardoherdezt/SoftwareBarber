@@ -1,5 +1,6 @@
 <?php
 require_once 'config.php';
+require_once 'api/booking_schedule.php';
 
 // Create Tables if they don't exist
 $sql_services = "CREATE TABLE IF NOT EXISTS services (
@@ -47,6 +48,7 @@ if ($conn->query($sql_services) === TRUE &&
     $conn->query($sql_bookings) === TRUE && 
     $conn->query($sql_gallery) === TRUE &&
     $conn->query($sql_admin_users) === TRUE) {
+    initializeBusinessHours($conn);
     
     // Check if admin user exists, if not create default
     $check_admin = $conn->query("SELECT * FROM admin_users WHERE username='admin'");

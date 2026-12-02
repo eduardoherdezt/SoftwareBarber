@@ -7,6 +7,7 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title>Charlies Cuts Barber - Premium Barber Services</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
     <link rel="stylesheet" href="styles-dark.css">
 </head>
 <body>
@@ -59,40 +60,78 @@
     <section id="booking" class="booking">
         <h2>Book Your Appointment</h2>
         <form id="bookingForm" class="booking-form">
-            <input type="text" placeholder="Your Name" required id="clientName">
-            
-            <!-- Phone with Country Code -->
-            <div class="phone-input-group-booking">
-                <select id="bookingCountryCode" class="country-select-booking">
-                    <option value="+1" data-country="🇺🇸 USA/Canada">+1 🇺🇸 USA/Canada</option>
-                    <option value="+52" data-country="🇲🇽 Mexico" selected>+52 🇲🇽 Mexico</option>
-                    <option value="+34" data-country="🇪🇸 Spain">+34 🇪🇸 Spain</option>
-                    <option value="+55" data-country="🇧🇷 Brazil">+55 🇧🇷 Brazil</option>
-                    <option value="+39" data-country="🇮🇹 Italy">+39 🇮🇹 Italy</option>
-                    <option value="+33" data-country="🇫🇷 France">+33 🇫🇷 France</option>
-                    <option value="+49" data-country="🇩🇪 Germany">+49 🇩🇪 Germany</option>
-                    <option value="+44" data-country="🇬🇧 UK">+44 🇬🇧 UK</option>
-                    <option value="+61" data-country="🇦🇺 Australia">+61 🇦🇺 Australia</option>
-                    <option value="+81" data-country="🇯🇵 Japan">+81 🇯🇵 Japan</option>
-                    <option value="+86" data-country="🇨🇳 China">+86 🇨🇳 China</option>
-                    <option value="+91" data-country="🇮🇳 India">+91 🇮🇳 India</option>
-                    <option value="+54" data-country="🇦🇷 Argentina">+54 🇦🇷 Argentina</option>
-                    <option value="+56" data-country="🇨🇱 Chile">+56 🇨🇱 Chile</option>
-                    <option value="+57" data-country="🇨🇴 Colombia">+57 🇨🇴 Colombia</option>
-                    <option value="+51" data-country="🇵🇪 Peru">+51 🇵🇪 Peru</option>
-                    <option value="+58" data-country="🇻🇪 Venezuela">+58 🇻🇪 Venezuela</option>
+            <div class="booking-service-picker">
+                <div class="booking-picker-copy">
+                    <span class="booking-eyebrow">CHOOSE YOUR SERVICE</span>
+                    <strong id="bookingServiceSummary">Select a service to see available appointments</strong>
+                </div>
+                <select required id="serviceSelect" aria-label="Choose a service">
+                    <option value="">Select a Service</option>
                 </select>
-                <input type="tel" placeholder="5551234567" required id="clientPhone">
+                <button type="button" class="booking-change-button" id="changeBookingService" hidden>Change</button>
             </div>
-            
-            <select required id="serviceSelect">
-                <option value="">Select a Service</option>
-            </select>
-            <input type="date" required id="bookingDate">
-            <input type="time" required id="bookingTime">
-            <button type="submit" class="btn btn-primary">Book Now</button>
+
+            <section id="bookingCalendar" class="booking-calendar" aria-label="Choose an appointment date" hidden>
+                <label class="booking-eyebrow" for="bookingDatePicker">CHOOSE AN AVAILABLE DATE</label>
+                <input type="text" id="bookingDatePicker" class="booking-date-input"
+                    placeholder="Select a date" aria-describedby="bookingCalendarStatus" readonly>
+                <p id="bookingCalendarStatus" class="booking-calendar-status" role="status" aria-live="polite">
+                    Select a service to see available dates.
+                </p>
+                <p class="booking-calendar-legend"><span></span> Dates with available appointments</p>
+            </section>
+
+            <div id="selectedBookingDate" class="booking-selection-card" hidden>
+                <div class="booking-picker-copy">
+                    <span class="booking-eyebrow">YOUR DAY</span>
+                    <strong id="bookingDateSummary"></strong>
+                </div>
+                <button type="button" class="booking-change-button" id="changeBookingDate">Change</button>
+            </div>
+
+            <div id="selectedBookingTime" class="booking-selection-card" hidden>
+                <div class="booking-picker-copy">
+                    <span class="booking-eyebrow">YOUR TIME</span>
+                    <strong id="bookingTimeSummary"></strong>
+                </div>
+                <button type="button" class="booking-change-button" id="changeBookingTime">Change</button>
+            </div>
+
+            <section id="bookingTimeSection" class="booking-time-section" aria-labelledby="bookingTimeHeading" hidden>
+                <h3 id="bookingTimeHeading" class="booking-section-heading">Choose a time</h3>
+                <div id="bookingTimeSlots" class="booking-time-slots"></div>
+                <p id="bookingNoTimes" class="booking-no-times" hidden>No times are available for this day. Please choose another date.</p>
+            </section>
+
+            <div id="bookingContactFields" class="booking-contact-fields" hidden>
+                <h3 class="booking-section-heading">Your contact details</h3>
+                <input type="text" placeholder="Your Name" required id="clientName" disabled autocomplete="name">
+                <div class="phone-input-group-booking">
+                    <select id="bookingCountryCode" class="country-select-booking" aria-label="Country calling code" disabled>
+                        <option value="+1">+1 USA/Canada</option>
+                        <option value="+52" selected>+52 Mexico</option>
+                        <option value="+34">+34 Spain</option>
+                        <option value="+55">+55 Brazil</option>
+                        <option value="+39">+39 Italy</option>
+                        <option value="+33">+33 France</option>
+                        <option value="+49">+49 Germany</option>
+                        <option value="+44">+44 UK</option>
+                        <option value="+61">+61 Australia</option>
+                        <option value="+81">+81 Japan</option>
+                        <option value="+86">+86 China</option>
+                        <option value="+91">+91 India</option>
+                        <option value="+54">+54 Argentina</option>
+                        <option value="+56">+56 Chile</option>
+                        <option value="+57">+57 Colombia</option>
+                        <option value="+51">+51 Peru</option>
+                        <option value="+58">+58 Venezuela</option>
+                    </select>
+                    <input type="tel" placeholder="5551234567" required id="clientPhone" disabled autocomplete="tel-national">
+                </div>
+                <button type="submit" class="btn btn-primary" id="submitBooking" disabled>Confirm Appointment</button>
+            </div>
         </form>
-        <div id="bookingMessage"></div>
+        <div id="bookingMessage" role="status" aria-live="polite"></div>
     </section>
 
     <!-- Rewards Program Section -->
@@ -220,7 +259,7 @@
             <p><strong>Phone:</strong> <a href="tel:+15551234567">+1 (555) 123-4567</a></p>
             <p><strong>Email:</strong> <a href="mailto:info@charliescutsbarber.com">info@charliescutsbarber.com</a></p>
             <p><strong>Address:</strong> 123 Main Street, Your City, State 12345</p>
-            <p><strong>Hours:</strong> Mon-Fri: 9AM-7PM | Sat: 10AM-6PM | Sun: Closed</p>
+            <p><strong>Hours:</strong> <span id="businessHours">Loading business hours...</span></p>
         </div>
     </section>
 
@@ -229,6 +268,7 @@
         <p>&copy; 2024 Charlies Cuts Barber. All rights reserved.</p>
     </footer>
 
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13"></script>
     <script src="app.js"></script>
 </body>
 </html>

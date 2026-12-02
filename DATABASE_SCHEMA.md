@@ -95,6 +95,15 @@ Stores admin credentials
 
 ---
 
+## Business hours: `business_hours`
+
+Stores one weekly schedule row per weekday (1 = Monday through 7 = Sunday).
+`open_time` and `close_time` are both NULL when closed; otherwise they contain
+the same-day opening and closing times. Database setup creates the table and
+adds the original default hours without overwriting saved settings.
+
+---
+
 ## SQL Creation Statements
 
 These are automatically created by `setup_db.php`:

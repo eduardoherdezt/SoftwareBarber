@@ -1,13 +1,46 @@
 // API endpoint - change this to match your server
 const API_URL = 'api/';
+let bookingDatePicker;
+const bookingState = {
+    month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+    days: {},
+    selectedDate: '',
+    selectedTime: '',
+    requestId: 0
+};
 
 // Load services on page load
 document.addEventListener('DOMContentLoaded', function() {
     loadServices();
     loadGallery();
+    loadBusinessHours();
     setupBookingForm();
     setupMobileMenu();
 });
+
+function loadBusinessHours() {
+    const hoursElement = document.getElementById('businessHours');
+    fetch(API_URL + 'business_hours.php')
+        .then(async response => {
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || 'Unable to load business hours.');
+            }
+            return data;
+        })
+        .then(data => {
+            const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+            hoursElement.textContent = data.days.map((day, index) =>
+                names[index] + ': ' + (day.open === null
+                    ? 'Closed'
+                    : formatBookingTime(day.open) + '–' + formatBookingTime(day.close))
+            ).join(' | ');
+        })
+        .catch(error => {
+            console.error('Error loading business hours:', error);
+            hoursElement.textContent = 'Hours unavailable. Please contact us.';
+        });
+}
 
 // Load services from database
 function loadServices() {
@@ -119,33 +152,114 @@ function loadGallery() {
 // Setup booking form
 function setupBookingForm() {
     const form = document.getElementById('bookingForm');
+    const serviceSelect = document.getElementById('serviceSelect');
+    const changeServiceButton = document.getElementById('changeBookingService');
+    const changeDateButton = document.getElementById('changeBookingDate');
+    const changeTimeButton = document.getElementById('changeBookingTime');
+    const bookingDateInput = document.getElementById('bookingDatePicker');
+    const calendarStatus = document.getElementById('bookingCalendarStatus');
+
+    if (typeof window.flatpickr !== 'function') {
+        calendarStatus.textContent = 'The date picker could not load. Please refresh the page and try again.';
+    } else {
+        bookingDatePicker = window.flatpickr(bookingDateInput, {
+            dateFormat: 'Y-m-d',
+            inline: true,
+            minDate: 'today',
+            locale: { firstDayOfWeek: 1 },
+            disable: [function(date) {
+                const dateKey = getBookingDateKey(date.getFullYear(), date.getMonth(), date.getDate());
+                const dayData = bookingState.days[dateKey];
+                return !dayData || !dayData.available;
+            }],
+            onChange: function(selectedDates, dateString) {
+                if (dateString) {
+                    selectBookingDate(dateString);
+                }
+            },
+            onMonthChange: function(selectedDates, dateString, instance) {
+                bookingState.month = new Date(instance.currentYear, instance.currentMonth, 1);
+                loadBookingAvailability();
+            },
+            onDayCreate: function(selectedDates, dateString, instance, dayElement) {
+                const date = dayElement.dateObj;
+                const dateKey = getBookingDateKey(date.getFullYear(), date.getMonth(), date.getDate());
+                const dayData = bookingState.days[dateKey];
+                if (dayData && dayData.available) {
+                    dayElement.classList.add('booking-date-available');
+                }
+            }
+        });
+    }
+
+    serviceSelect.addEventListener('change', function() {
+        if (!serviceSelect.value) {
+            resetBookingPicker();
+            return;
+        }
+
+        const selectedOption = serviceSelect.options[serviceSelect.selectedIndex];
+        document.getElementById('bookingServiceSummary').textContent = selectedOption.textContent;
+        serviceSelect.hidden = true;
+        changeServiceButton.hidden = false;
+        bookingState.selectedDate = '';
+        bookingState.selectedTime = '';
+        if (bookingDatePicker) {
+            bookingDatePicker.clear(false);
+        }
+        document.getElementById('selectedBookingDate').hidden = true;
+        document.getElementById('selectedBookingTime').hidden = true;
+        document.getElementById('bookingTimeSection').hidden = true;
+        setBookingContactFieldsEnabled(false);
+        document.getElementById('bookingCalendar').hidden = false;
+        loadBookingAvailability();
+    });
+
+    changeServiceButton.addEventListener('click', function() {
+        serviceSelect.hidden = false;
+        changeServiceButton.hidden = true;
+        serviceSelect.focus();
+    });
+
+    changeDateButton.addEventListener('click', function() {
+        bookingState.selectedDate = '';
+        bookingState.selectedTime = '';
+        document.getElementById('selectedBookingDate').hidden = true;
+        document.getElementById('selectedBookingTime').hidden = true;
+        document.getElementById('bookingTimeSection').hidden = true;
+        document.getElementById('bookingCalendar').hidden = false;
+        setBookingContactFieldsEnabled(false);
+        if (bookingDatePicker) {
+            bookingDatePicker.clear(false);
+            bookingDatePicker.redraw();
+        }
+    });
+
+    changeTimeButton.addEventListener('click', function() {
+        bookingState.selectedTime = '';
+        document.getElementById('selectedBookingTime').hidden = true;
+        document.getElementById('bookingTimeSection').hidden = false;
+        setBookingContactFieldsEnabled(false);
+        renderBookingTimeSlots();
+    });
+
     form.addEventListener('submit', function(e) {
         e.preventDefault();
-        
-        // Get country code and phone number
+
+        const submitButton = document.getElementById('submitBooking');
         const countryCode = document.getElementById('bookingCountryCode').value;
         const phoneNumber = document.getElementById('clientPhone').value.trim();
-        const fullPhone = countryCode + phoneNumber;
-        
+        const fullPhone = countryCode + phoneNumber.replace(/[\s()-]/g, '');
         const formData = {
             name: document.getElementById('clientName').value,
             phone: fullPhone,
-            service_id: document.getElementById('serviceSelect').value,
-            date: document.getElementById('bookingDate').value,
-            time: document.getElementById('bookingTime').value
+            service_id: serviceSelect.value,
+            date: bookingState.selectedDate,
+            time: bookingState.selectedTime
         };
-        
-        // Set minimum date to today
-        const today = new Date().toISOString().split('T')[0];
-        document.getElementById('bookingDate').min = today;
-        
-        // Validate form
-        if (!formData.name || !phoneNumber || !formData.service_id || !formData.date || !formData.time) {
-            showMessage('Please fill in all fields', 'error');
-            return;
-        }
-        
-        // Send booking to server
+
+        submitButton.disabled = true;
+        submitButton.textContent = 'Booking...';
         fetch(API_URL + 'book_appointment.php', {
             method: 'POST',
             headers: {
@@ -153,24 +267,203 @@ function setupBookingForm() {
             },
             body: JSON.stringify(formData)
         })
-        .then(response => response.json())
-        .then(data => {
+        .then(async response => {
+            const data = await response.json();
             if (data.success) {
-                showMessage('✅ Appointment booked successfully! We will contact you soon.', 'success');
-                form.reset();
-            } else {
-                showMessage('❌ Error: ' + (data.message || 'Could not book appointment'), 'error');
+                return data;
+            }
+
+            if (response.status === 409) {
+                loadBookingAvailability();
+            }
+            throw new Error(data.message || 'Could not book appointment.');
+        })
+        .then(() => {
+            showMessage('✅ Appointment booked successfully! We will contact you soon.', 'success');
+            form.reset();
+            resetBookingPicker();
+        })
+        .catch(error => {
+            showMessage('❌ ' + error.message, 'error');
+        })
+        .finally(() => {
+            submitButton.disabled = false;
+            submitButton.textContent = 'Confirm Appointment';
+        });
+    });
+}
+
+function getBookingMonthKey(date) {
+    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
+}
+
+function getBookingDateKey(year, month, day) {
+    return year + '-' + String(month + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+}
+
+function parseBookingDate(dateKey) {
+    const parts = dateKey.split('-').map(Number);
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+function loadBookingAvailability() {
+    const serviceId = document.getElementById('serviceSelect').value;
+    if (!serviceId) {
+        return;
+    }
+
+    const calendarStatus = document.getElementById('bookingCalendarStatus');
+    if (!bookingDatePicker) {
+        calendarStatus.textContent = 'The date picker could not load. Please refresh the page and try again.';
+        return;
+    }
+
+    const monthKey = getBookingMonthKey(bookingState.month);
+    const requestId = ++bookingState.requestId;
+    bookingState.days = {};
+    calendarStatus.textContent = 'Checking available dates…';
+    if (bookingDatePicker) {
+        bookingDatePicker.redraw();
+    }
+
+    fetch(API_URL + 'booking_availability.php?service_id=' + encodeURIComponent(serviceId) +
+        '&month=' + encodeURIComponent(monthKey))
+        .then(async response => {
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || 'Unable to load appointment availability.');
+            }
+            return data;
+        })
+        .then(data => {
+            if (requestId !== bookingState.requestId) {
+                return;
+            }
+            bookingState.days = data.days;
+            calendarStatus.textContent = 'Choose a highlighted date to see available times.';
+            if (bookingDatePicker) {
+                bookingDatePicker.redraw();
+            }
+            if (bookingState.selectedDate) {
+                const selectedDateData = bookingState.days[bookingState.selectedDate];
+                const selectedSlot = selectedDateData && selectedDateData.slots.find(function(slot) {
+                    return slot.time === bookingState.selectedTime;
+                });
+                if (!selectedSlot || !selectedSlot.available) {
+                    bookingState.selectedTime = '';
+                    document.getElementById('selectedBookingTime').hidden = true;
+                    document.getElementById('bookingTimeSection').hidden = false;
+                    setBookingContactFieldsEnabled(false);
+                }
+                renderBookingTimeSlots();
             }
         })
         .catch(error => {
-            console.error('Error:', error);
-            showMessage('❌ Connection error. Please try again.', 'error');
+            if (requestId !== bookingState.requestId) {
+                return;
+            }
+            calendarStatus.textContent = error.message;
+            if (bookingDatePicker) {
+                bookingDatePicker.redraw();
+            }
         });
+}
+
+function selectBookingDate(dateKey) {
+    bookingState.selectedDate = dateKey;
+    bookingState.selectedTime = '';
+
+    const date = parseBookingDate(dateKey);
+    document.getElementById('bookingDateSummary').textContent =
+        new Intl.DateTimeFormat('en-US', {
+            weekday: 'long',
+            month: 'long',
+            day: 'numeric',
+            year: 'numeric'
+        }).format(date);
+    document.getElementById('selectedBookingDate').hidden = false;
+    document.getElementById('selectedBookingTime').hidden = true;
+    document.getElementById('bookingCalendar').hidden = true;
+    document.getElementById('bookingTimeSection').hidden = false;
+    document.getElementById('bookingNoTimes').hidden = true;
+    setBookingContactFieldsEnabled(false);
+    renderBookingTimeSlots();
+}
+
+function renderBookingTimeSlots() {
+    const slotsContainer = document.getElementById('bookingTimeSlots');
+    const dayData = bookingState.days[bookingState.selectedDate];
+    slotsContainer.innerHTML = '';
+
+    if (!dayData || dayData.slots.length === 0) {
+        document.getElementById('bookingNoTimes').hidden = false;
+        return;
+    }
+
+    dayData.slots.forEach(slot => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'booking-time-slot';
+        button.disabled = !slot.available;
+        button.textContent = formatBookingTime(slot.time);
+        button.setAttribute('aria-label', formatBookingTime(slot.time) +
+            (slot.available ? ', available' : ', booked'));
+        button.setAttribute('aria-pressed', slot.time === bookingState.selectedTime ? 'true' : 'false');
+
+        if (!slot.available) {
+            button.classList.add('is-booked');
+        } else {
+            button.addEventListener('click', function() {
+                bookingState.selectedTime = slot.time;
+                document.getElementById('bookingTimeSummary').textContent = formatBookingTime(slot.time);
+                document.getElementById('selectedBookingTime').hidden = false;
+                document.getElementById('bookingTimeSection').hidden = true;
+                setBookingContactFieldsEnabled(true);
+            });
+        }
+        slotsContainer.appendChild(button);
     });
-    
-    // Set minimum date to today
-    const today = new Date().toISOString().split('T')[0];
-    document.getElementById('bookingDate').min = today;
+}
+
+function formatBookingTime(time) {
+    const parts = time.split(':').map(Number);
+    const date = new Date();
+    date.setHours(parts[0], parts[1], 0, 0);
+    return new Intl.DateTimeFormat('en-US', {
+        hour: 'numeric',
+        minute: '2-digit'
+    }).format(date);
+}
+
+function setBookingContactFieldsEnabled(enabled) {
+    const contactFields = document.getElementById('bookingContactFields');
+    contactFields.hidden = !enabled;
+    contactFields.querySelectorAll('input, select, button').forEach(field => {
+        field.disabled = !enabled;
+    });
+}
+
+function resetBookingPicker() {
+    const serviceSelect = document.getElementById('serviceSelect');
+    serviceSelect.value = '';
+    serviceSelect.hidden = false;
+    document.getElementById('changeBookingService').hidden = true;
+    document.getElementById('bookingServiceSummary').textContent =
+        'Select a service to see available appointments';
+    document.getElementById('bookingCalendarStatus').textContent = 'Select a service to see available dates.';
+    document.getElementById('bookingCalendar').hidden = true;
+    document.getElementById('selectedBookingDate').hidden = true;
+    document.getElementById('selectedBookingTime').hidden = true;
+    document.getElementById('bookingTimeSection').hidden = true;
+    document.getElementById('bookingContactFields').hidden = true;
+    setBookingContactFieldsEnabled(false);
+    bookingState.days = {};
+    bookingState.selectedDate = '';
+    bookingState.selectedTime = '';
+    bookingState.requestId++;
+    if (bookingDatePicker) {
+        bookingDatePicker.clear(false);
+    }
 }
 
 // Show message feedback

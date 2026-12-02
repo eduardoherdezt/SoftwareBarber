@@ -151,6 +151,46 @@ $recent_bookings = $conn->query("
             color: #000000;
         }
 
+        .quick-actions {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+            gap: 0.75rem;
+            margin-bottom: 2rem;
+        }
+
+        .quick-actions a {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            min-height: 56px;
+            padding: 1rem;
+            border: 1px solid #dbeafe;
+            border-radius: 8px;
+            background: white;
+            color: #1e3a8a;
+            font-weight: 600;
+            text-decoration: none;
+            box-shadow: 0 2px 6px rgba(30, 58, 138, 0.06);
+            transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .quick-actions a::after {
+            content: '\2192';
+            color: #3b82f6;
+            font-size: 1.2rem;
+        }
+
+        .quick-actions a:hover {
+            background: #eff6ff;
+            border-color: #93c5fd;
+        }
+
+        .quick-actions a:focus-visible {
+            outline: 3px solid #3b82f6;
+            outline-offset: 2px;
+        }
+
         .table-container {
             background: white;
             border-radius: 8px;
@@ -308,11 +348,12 @@ $recent_bookings = $conn->query("
 
         <!-- Quick Actions -->
         <h2>Quick Actions</h2>
-        <div style="margin-bottom: 2rem;">
-            <a href="manage_services.php" class="btn btn-primary">Manage Services</a>
-            <a href="manage_gallery.php" class="btn btn-primary" style="margin-left: 1rem;">Manage Gallery</a>
-            <a href="manage_bookings.php" class="btn btn-primary" style="margin-left: 1rem;">View Bookings</a>
-            <a href="manage_rewards.php" class="btn btn-primary" style="margin-left: 1rem;">🎁 Manage Rewards</a>
+        <div class="quick-actions">
+            <a href="manage_services.php">Manage Services</a>
+            <a href="manage_gallery.php">Manage Gallery</a>
+            <a href="manage_bookings.php">View Bookings</a>
+            <a href="manage_hours.php">Business Hours</a>
+            <a href="manage_rewards.php">Manage Rewards</a>
         </div>
 
         <!-- Recent Bookings -->

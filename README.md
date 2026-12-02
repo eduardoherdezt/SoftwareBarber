@@ -15,6 +15,7 @@ A modern, mobile-responsive barber services website built with PHP and MySQL. Fe
 👨‍💼 **Admin Panel**
 - Service management (Add, Edit, Delete)
 - Booking management and status updates
+- Weekly business hours management
 - Gallery management
 - Dashboard with statistics
 - Secure admin login
@@ -134,6 +135,13 @@ Edit `styles.css` root variables:
 2. Click "Add New Service"
 3. Fill in name, description, price, and duration
 4. Submit
+
+### Set Business Hours
+1. If upgrading an existing installation, open `setup_db.php` once to create the business hours table without overwriting existing hours.
+2. Go to Admin Dashboard → Business Hours.
+3. Set opening and closing times for each day, or uncheck a closed day, then save.
+
+The schedule uses same-day hours in the server's local time zone. Appointments are offered every 30 minutes from opening, and existing appointments are not changed when hours are updated. The public contact hours and booking availability use the saved schedule.
 
 ### Add Gallery Items
 1. Go to Admin Dashboard → Manage Gallery
