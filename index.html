@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>Charlies Cuts Barber - Premium Barber Services</title>
+    <link rel="stylesheet" href="styles-dark.css">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="logo">✂️ Charlies Cuts</div>
+            <ul class="nav-menu">
+                <li><a href="#home" class="nav-link">Home</a></li>
+                <li><a href="#services" class="nav-link">Services</a></li>
+                <li><a href="#gallery" class="nav-link">Gallery</a></li>
+                <li><a href="#booking" class="nav-link">Book Now</a></li>
+                <li><a href="#rewards" class="nav-link">🎁 Rewards</a></li>
+                <li><a href="#contact" class="nav-link">Contact</a></li>
+            </ul>
+            <div class="hamburger">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section id="home" class="hero">
+        <div class="hero-content">
+            <h1>Charlies Cuts Barber</h1>
+            <p>Premium Barber Services for the Modern Man</p>
+            <a href="#booking" class="btn btn-primary">Book Your Appointment</a>
+        </div>
+    </section>
+
+    <!-- Services Section -->
+    <section id="services" class="services">
+        <h2>Our Services</h2>
+        <div class="services-container" id="servicesContainer">
+            <!-- Services will be loaded here by JavaScript -->
+        </div>
+    </section>
+
+    <!-- Gallery Section -->
+    <section id="gallery" class="gallery">
+        <h2>Before & After Gallery</h2>
+        <div class="gallery-container" id="galleryContainer">
+            <!-- Gallery will be loaded here by JavaScript -->
+        </div>
+    </section>
+
+    <!-- Booking Section -->
+    <section id="booking" class="booking">
+        <h2>Book Your Appointment</h2>
+        <form id="bookingForm" class="booking-form">
+            <input type="text" placeholder="Your Name" required id="clientName">
+            
+            <!-- Phone with Country Code -->
+            <div class="phone-input-group-booking">
+                <select id="bookingCountryCode" class="country-select-booking">
+                    <option value="+1" data-country="🇺🇸 USA/Canada">+1 🇺🇸 USA/Canada</option>
+                    <option value="+52" data-country="🇲🇽 Mexico" selected>+52 🇲🇽 Mexico</option>
+                    <option value="+34" data-country="🇪🇸 Spain">+34 🇪🇸 Spain</option>
+                    <option value="+55" data-country="🇧🇷 Brazil">+55 🇧🇷 Brazil</option>
+                    <option value="+39" data-country="🇮🇹 Italy">+39 🇮🇹 Italy</option>
+                    <option value="+33" data-country="🇫🇷 France">+33 🇫🇷 France</option>
+                    <option value="+49" data-country="🇩🇪 Germany">+49 🇩🇪 Germany</option>
+                    <option value="+44" data-country="🇬🇧 UK">+44 🇬🇧 UK</option>
+                    <option value="+61" data-country="🇦🇺 Australia">+61 🇦🇺 Australia</option>
+                    <option value="+81" data-country="🇯🇵 Japan">+81 🇯🇵 Japan</option>
+                    <option value="+86" data-country="🇨🇳 China">+86 🇨🇳 China</option>
+                    <option value="+91" data-country="🇮🇳 India">+91 🇮🇳 India</option>
+                    <option value="+54" data-country="🇦🇷 Argentina">+54 🇦🇷 Argentina</option>
+                    <option value="+56" data-country="🇨🇱 Chile">+56 🇨🇱 Chile</option>
+                    <option value="+57" data-country="🇨🇴 Colombia">+57 🇨🇴 Colombia</option>
+                    <option value="+51" data-country="🇵🇪 Peru">+51 🇵🇪 Peru</option>
+                    <option value="+58" data-country="🇻🇪 Venezuela">+58 🇻🇪 Venezuela</option>
+                </select>
+                <input type="tel" placeholder="5551234567" required id="clientPhone">
+            </div>
+            
+            <select required id="serviceSelect">
+                <option value="">Select a Service</option>
+            </select>
+            <input type="date" required id="bookingDate">
+            <input type="time" required id="bookingTime">
+            <button type="submit" class="btn btn-primary">Book Now</button>
+        </form>
+        <div id="bookingMessage"></div>
+    </section>
+
+    <!-- Rewards Program Section -->
+    <section id="rewards" class="rewards">
+        <h2>🎁 Loyalty Rewards Program</h2>
+        <div class="rewards-content">
+            <div class="rewards-info">
+                <h3>How It Works:</h3>
+                <div class="rewards-steps">
+                    <div class="step">
+                        <div class="step-number">1</div>
+                        <p><strong>Register</strong> with your phone number</p>
+                    </div>
+                    <div class="step">
+                        <div class="step-number">2</div>
+                        <p><strong>Get 6 Cuts</strong> and track your progress</p>
+                    </div>
+                    <div class="step">
+                        <div class="step-number">3</div>
+                        <p><strong>7th Cut FREE!</strong> Then start over</p>
+                    </div>
+                </div>
+            </div>
+            <div class="rewards-cta">
+                <button class="btn btn-primary" onclick="openRewardsModal()">Check Your Rewards</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Rewards Modal -->
+    <div id="rewardsModal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeRewardsModal()">&times;</span>
+            <h2>🎁 Your Rewards Account</h2>
+            
+            <!-- Step 1: Phone & Method Selection -->
+            <div id="rewardsForm" class="rewards-form">
+                <div class="form-group">
+                            <label>Phone Number:</label>
+                            <div class="phone-input-group">
+                                <select id="countryCode" class="country-select">
+                                    <option value="+1" data-country="🇺🇸 USA/Canada">+1 🇺🇸 USA/Canada</option>
+                                    <option value="+52" data-country="🇲🇽 Mexico" selected>+52 🇲🇽 Mexico</option>
+                                    <option value="+34" data-country="🇪🇸 Spain">+34 🇪🇸 Spain</option>
+                                    <option value="+55" data-country="🇧🇷 Brazil">+55 🇧🇷 Brazil</option>
+                                    <option value="+39" data-country="🇮🇹 Italy">+39 🇮🇹 Italy</option>
+                                    <option value="+33" data-country="🇫🇷 France">+33 🇫🇷 France</option>
+                                    <option value="+49" data-country="🇩🇪 Germany">+49 🇩🇪 Germany</option>
+                                    <option value="+44" data-country="🇬🇧 UK">+44 🇬🇧 UK</option>
+                                    <option value="+61" data-country="🇦🇺 Australia">+61 🇦🇺 Australia</option>
+                                    <option value="+81" data-country="🇯🇵 Japan">+81 🇯🇵 Japan</option>
+                                    <option value="+86" data-country="🇨🇳 China">+86 🇨🇳 China</option>
+                                    <option value="+91" data-country="🇮🇳 India">+91 🇮🇳 India</option>
+                                    <option value="+54" data-country="🇦🇷 Argentina">+54 🇦🇷 Argentina</option>
+                                    <option value="+56" data-country="🇨🇱 Chile">+56 🇨🇱 Chile</option>
+                                    <option value="+57" data-country="🇨🇴 Colombia">+57 🇨🇴 Colombia</option>
+                                    <option value="+51" data-country="🇵🇪 Peru">+51 🇵🇪 Peru</option>
+                                    <option value="+58" data-country="🇻🇪 Venezuela">+58 🇻🇪 Venezuela</option>
+                                </select>
+                                <input type="tel" id="rewardsPhone" placeholder="5551234567" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="rewardsName">Full Name (for new customers):</label>
+                            <input type="text" id="rewardsName" placeholder="Your Name">
+                        </div>
+                
+                <div class="form-group">
+                    <label>How to receive verification code?</label>
+                    <p class="verification-method-info">📱 Verification code will be sent via SMS</p>
+                </div>
+                
+                <button class="btn btn-primary" onclick="sendVerificationCode()">Send Verification Code</button>
+            </div>
+
+            <!-- Step 2: Verification Code Entry -->
+            <div id="verificationForm" class="verification-form" style="display: none;">
+                <div class="verification-header">
+                    <h3>✓ Code Sent!</h3>
+                    <p>Enter the 6-digit code sent to your SMS:</p>
+                </div>
+                <div class="form-group">
+                    <input type="text" id="verificationCode" placeholder="000000" maxlength="6" class="verification-input">
+                </div>
+                <div class="verification-timer">
+                    <span>Code expires in: <strong id="timerDisplay">5:00</strong></span>
+                </div>
+                <button class="btn btn-primary" onclick="verifyCode()">Verify & Continue</button>
+                <button class="btn btn-secondary" onclick="goBackToPhoneForm()">Change Phone Number</button>
+            </div>
+
+            <!-- Step 3: Rewards Display (after verification) -->
+            <div id="rewardsDisplay" style="display: none;" class="rewards-display">
+                <div class="customer-info">
+                    <p><strong>Name:</strong> <span id="displayName">-</span></p>
+                    <p><strong>Total Cuts:</strong> <span id="displayTotalCuts">0</span></p>
+                    <p><strong>Free Cuts Earned:</strong> <span id="displayFreeCuts">0</span></p>
+                </div>
+
+                <div class="progress-tracker">
+                    <h3>Progress to Your Free Cut:</h3>
+                    <div class="progress-bar-container">
+                        <div class="progress-bar" id="progressBar" style="width: 0%"></div>
+                    </div>
+                    <p id="progressText">0 of 7 cuts</p>
+                    <div id="cutIndicators" class="cut-indicators">
+                        <!-- Cut circles will be generated here -->
+                    </div>
+                </div>
+
+                <div id="freeMessage" style="display: none;" class="free-message">
+                    <h3>🎉 You Have a Free Cut Ready!</h3>
+                    <p>Your next appointment can be completely FREE!</p>
+                </div>
+
+                <div id="rewardsMessage" class="rewards-message"></div>
+                <button onclick="goBackToHome()" class="btn btn-secondary">← Back to Dashboard</button>
+            </div>
+    </div>
+
+    <!-- Contact Section -->
+    <section id="contact" class="contact">
+        <h2>Contact Us</h2>
+        <div class="contact-info">
+            <p><strong>Phone:</strong> <a href="tel:+15551234567">+1 (555) 123-4567</a></p>
+            <p><strong>Email:</strong> <a href="mailto:info@charliescutsbarber.com">info@charliescutsbarber.com</a></p>
+            <p><strong>Address:</strong> 123 Main Street, Your City, State 12345</p>
+            <p><strong>Hours:</strong> Mon-Fri: 9AM-7PM | Sat: 10AM-6PM | Sun: Closed</p>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <p>&copy; 2024 Charlies Cuts Barber. All rights reserved.</p>
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+</html>
